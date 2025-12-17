@@ -1,0 +1,188 @@
+
+services:
+  api_gateway:
+    build:
+      context: ./services/api_gateway
+      dockerfile: Dockerfile
+    container_name: api_gateway
+    volumes:
+      - ./services/api_gateway:/app
+    command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+    depends_on:
+      - equipos_service
+      - proveedores_service
+      - mantenimiento_service
+      - reportes_service
+      - agent_service
+      - auth_service
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://postgres:postgres@db:5432/sistema_ti
+    networks:
+      - internal_net
+
+  auth_service:
+    build:
+      context: ./services/auth
+      dockerfile: Dockerfile
+    container_name: auth_service
+    volumes:
+      - ./services/auth:/app
+    command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8006"]
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://postgres:postgres@db:5432/sistema_ti
+      - SECRET_KEY=supersecretkey
+      - ACCESS_TOKEN_EXPIRE_MINUTES=120
+    depends_on:
+      - db
+    ports:
+      - "8006:8006"
+    networks:
+      - internal_net
+
+  equipos_service:
+    build:
+      context: ./services/equipos
+      dockerfile: Dockerfile
+    container_name: equipos_service
+    volumes:
+      - ./services/equipos:/app
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://postgres:postgres@db:5432/sistema_ti
+    depends_on:
+      - db
+    ports:
+      - "8001:8001"
+    networks:
+      - internal_net
+
+  proveedores_service:
+    build:
+      context: ./services/proveedores
+      dockerfile: Dockerfile
+    container_name: proveedores_service
+    volumes:
+      - ./services/proveedores:/app
+    command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8002"]
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://postgres:postgres@db:5432/sistema_ti
+    depends_on:
+      - db
+    ports:
+      - "8002:8002"
+    networks:
+      - internal_net
+
+  mantenimiento_service:
+    build:
+      context: ./services/mantenimiento
+      dockerfile: Dockerfile
+    container_name: mantenimiento_service
+    volumes:
+      - ./services/mantenimiento:/app
+    command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8003"]
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://postgres:postgres@db:5432/sistema_ti
+    depends_on:
+      - db
+    ports:
+      - "8003:8003"
+    networks:
+      - internal_net
+
+  reportes_service:
+    build:
+      context: ./services/reportes
+      dockerfile: Dockerfile
+    container_name: reportes_service
+    volumes:
+      - ./services/reportes:/app
+    command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8004"]
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://postgres:postgres@db:5432/sistema_ti
+    depends_on:
+      - db
+    ports:
+      - "8004:8004"
+    networks:
+      - internal_net
+
+  agent_service:
+    build:
+      context: ./services/agent
+      dockerfile: Dockerfile
+    container_name: agent_service
+    volumes:
+      - ./services/agent:/app
+    command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8005"]
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://postgres:postgres@db:5432/sistema_ti
+    depends_on:
+      - db
+    ports:
+      - "8005:8005"
+    networks:
+      - internal_net
+
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: n8n
+    ports:
+      - "5678:5678"
+    environment:
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - N8N_HOST=localhost
+      - N8N_BASIC_AUTH_ACTIVE=true
+      - N8N_BASIC_AUTH_USER=admin
+      - N8N_BASIC_AUTH_PASSWORD=Admin123!
+      - WEBHOOK_URL=http://localhost:5678/
+      - DB_TYPE=postgresdb
+      - DB_POSTGRESDB_HOST=db
+      - DB_POSTGRESDB_PORT=5432
+      - DB_POSTGRESDB_DATABASE=sistema_ti
+      - DB_POSTGRESDB_USER=postgres
+      - DB_POSTGRESDB_PASSWORD=postgres
+    depends_on:
+      - db
+    volumes:
+      - n8n_data:/home/node/.n8n
+    networks:
+      - internal_net
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: frontend
+    volumes:
+      - ./frontend:/app
+    ports:
+      - "8501:8501"
+    depends_on:
+      - api_gateway
+    networks:
+      - internal_net
+
+  db:
+    image: postgres:15-alpine
+    container_name: postgres_db
+    environment:
+      - POSTGRES_DB=sistema_ti
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    networks:
+      - internal_net
+
+volumes:
+  postgres_data:
+  n8n_data:
+
+networks:
+  internal_net:
+    driver: bridge
